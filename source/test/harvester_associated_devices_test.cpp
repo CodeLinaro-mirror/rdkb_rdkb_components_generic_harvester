@@ -190,3 +190,33 @@ TEST_F(HarvesterTestFixture, GetWiFiApGetAssocDevicesData) {
    GetWiFiApGetAssocDevicesData(0, 1, "test_ssid");    
 }
 
+TEST_F(HarvesterTestFixture, GetIDWSecurityMode_SupportedModes) {
+
+    EXPECT_STREQ(GetIDWSecurityMode("None"), "OPEN");
+    EXPECT_STREQ(GetIDWSecurityMode("WPA2-Personal"), "WPA2");
+    EXPECT_STREQ(GetIDWSecurityMode("WPA3-Personal"), "WPA3");
+    EXPECT_STREQ(GetIDWSecurityMode("WPA3-Personal-Transition"), "WPA3_PT");
+    EXPECT_STREQ(GetIDWSecurityMode("WPA3-Personal-Compatibility"), "WPA3_PCM");
+}
+
+TEST_F(HarvesterTestFixture, GetIDWSecurityMode_UnsupportedModeIsNull) {
+
+    EXPECT_EQ(GetIDWSecurityMode("WPA2-Enterprise"), nullptr);
+    EXPECT_EQ(GetIDWSecurityMode(""), nullptr);
+    EXPECT_EQ(GetIDWSecurityMode(nullptr), nullptr);
+}
+
+TEST_F(HarvesterTestFixture, GetIDWVapName_PrivateVaps) {
+
+    EXPECT_STREQ(GetIDWVapName(0), "private_ssid_2g");
+    EXPECT_STREQ(GetIDWVapName(1), "private_ssid_5g");
+    EXPECT_STREQ(GetIDWVapName(16), "private_ssid_6g");
+    EXPECT_STREQ(GetIDWVapName(8), "private_ssid_2g_compat");
+}
+
+TEST_F(HarvesterTestFixture, GetIDWVapName_NonPrivateVapIsNull) {
+
+    EXPECT_EQ(GetIDWVapName(4), nullptr);
+    EXPECT_EQ(GetIDWVapName(5), nullptr);
+}
+

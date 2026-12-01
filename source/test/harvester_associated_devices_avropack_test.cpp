@@ -27,7 +27,6 @@
 #include "harvester_mock.h"
 
 extern char *buffer;
-extern char *idw_schemaidbuffer;
 extern char *idw_MLOschemaidbuffer;
 extern void* iface;
 extern bool schema_file_parsed;
@@ -71,68 +70,26 @@ TEST_F(HarvesterTestFixture, GetIDWSchemaBufferSize) {
     buffer = nullptr;  
 }
 
-TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer) {
+TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer_DefaultsToRegisteredSchema) {
+
+    EXPECT_STREQ(GetIDWSchemaIDBuffer(), "ec57a5b6-b167-4623-baff-399f063bd56a/fda824aa1206f87f7d2f1d1a56c31edd");
+    EXPECT_EQ(GetIDWSchemaIDBufferSize(), 69);
+}
+
+TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer_IndependentOfMLORfc) {
+    char* original = idw_MLOschemaidbuffer;
+    idw_MLOschemaidbuffer = (char*)"Test Buffer Content";
+
     g_isMLORfcEnabled = false;
-    idw_schemaidbuffer = (char*)malloc(64 * sizeof(char));
-    strcpy(idw_schemaidbuffer, "Test Buffer Content");
+    EXPECT_STREQ(GetIDWSchemaIDBuffer(), "Test Buffer Content");
+    EXPECT_EQ(GetIDWSchemaIDBufferSize(), 19);
 
-    char* returnedBuffer = GetIDWSchemaIDBuffer();
-    
-    ASSERT_NE(returnedBuffer, nullptr);
-    EXPECT_STREQ(returnedBuffer, "Test Buffer Content");
-
-    free(idw_schemaidbuffer);
-    idw_schemaidbuffer = nullptr;  
-}
-
-TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer_WhenMLORfcEnabled)
-{
-    // Arrange
     g_isMLORfcEnabled = true;
+    EXPECT_STREQ(GetIDWSchemaIDBuffer(), "Test Buffer Content");
+    EXPECT_EQ(GetIDWSchemaIDBufferSize(), 19);
 
-    idw_MLOschemaidbuffer = (char*)malloc(64);
-    ASSERT_NE(idw_MLOschemaidbuffer, nullptr);
-    strcpy(idw_MLOschemaidbuffer, "MLO Buffer Content");
-
-    // Act
-    char* returnedBuffer = GetIDWSchemaIDBuffer();
-
-    // Assert
-    ASSERT_NE(returnedBuffer, nullptr);
-    EXPECT_STREQ(returnedBuffer, "MLO Buffer Content");
-
-    // Cleanup
-    free(idw_MLOschemaidbuffer);
-    idw_MLOschemaidbuffer = nullptr;
-}
-
-TEST_F(HarvesterTestFixture, GetIDWSchemaIDBufferSize) {
-    g_isMLORfcEnabled = false;   
-
-    idw_schemaidbuffer = (char*)malloc(64 * sizeof(char));
-    ASSERT_NE(idw_schemaidbuffer, nullptr);
-    strcpy(idw_schemaidbuffer, "Test Buffer Content");
-
-    int size = GetIDWSchemaIDBufferSize();
-    EXPECT_EQ(size, 19);
-
-    free(idw_schemaidbuffer);
-    idw_schemaidbuffer = nullptr;  
-}
-
-TEST_F(HarvesterTestFixture, GetIDWSchemaIDBufferSize_WhenMLORfcEnabled) {
-    g_isMLORfcEnabled = true;   
-
-    idw_MLOschemaidbuffer = (char*)malloc(64 * sizeof(char));
-    ASSERT_NE(idw_MLOschemaidbuffer, nullptr);
-    strcpy(idw_MLOschemaidbuffer, "Test Buffer Content");
-
-    int size = GetIDWSchemaIDBufferSize();
-    EXPECT_EQ(size, 19);
-
-    free(idw_MLOschemaidbuffer);
-    idw_MLOschemaidbuffer = nullptr;
-    g_isMLORfcEnabled = false;     
+    g_isMLORfcEnabled = false;
+    idw_MLOschemaidbuffer = original;
 }
 
 TEST_F(HarvesterTestFixture, NumberofElementsinLinkedList) {

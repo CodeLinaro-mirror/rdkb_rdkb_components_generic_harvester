@@ -1090,6 +1090,32 @@ bool get_HarvesterMLORfcEnable(void)
 
 
 /**
+ * @brief Get the OneWiFi repurposed 2.4GHz private VAP RFC status
+ */
+bool get_Repurposed2GVapRfcEnable(void)
+{
+    static int lastState = -1;
+    BOOL enabled = FALSE;
+    bool isRfc = false;
+
+    if (rbus_getBoolValue(&enabled, REPURPOSED_2G_VAP_RFC_PARAM) == 0)
+    {
+        isRfc = (enabled == TRUE);
+    }
+    else
+    {
+        CcspHarvesterTrace(("RDK_LOG_DEBUG, %s: unable to read %s, treating it as disabled\n", __FUNCTION__, REPURPOSED_2G_VAP_RFC_PARAM));
+    }
+
+    if (lastState != (int)isRfc)
+    {
+        CcspHarvesterTrace(("RDK_LOG_INFO, Harvester repurposed 2.4GHz private VAP RFC is %s\n", isRfc ? "enabled" : "disabled"));
+        lastState = (int)isRfc;
+    }
+    return isRfc;
+}
+
+/**
  * To persist TR181 parameter values in PSM DB.
  */
 int rbus_StoreValueIntoPsmDB(char *paramName, char *value)

@@ -141,6 +141,22 @@ char* GetCurrentTimeString();
 ulong GetCurrentTimeInSecond();
 BOOL isvalueinarray(ULONG val, ULONG *arr, int size);
 BOOL GetIDWHarvestingStatus();
+
+/**
+ * @brief Map a TR-181 Security.ModeEnabled string to the WifiSecurityMode schema symbol
+ *
+ * @param[in] modeEnabled Value of Device.WiFi.AccessPoint.{i}.Security.ModeEnabled.
+ * @return OPEN, WPA2, WPA3, WPA3_PT or WPA3_PCM; NULL when the mode has no schema symbol.
+ */
+const char* GetIDWSecurityMode(const char *modeEnabled);
+
+/**
+ * @brief Get the VAP role identifier reported in vap_name for a private VAP
+ *
+ * @param[in] wlanIndex 0 based OneWiFi VAP index.
+ * @return VAP role identifier, or NULL if the index is not a private VAP.
+ */
+const char* GetIDWVapName(int wlanIndex);
 #ifdef RDK_ONEWIFI
 /**
  * @brief Extract the radioIndex value from the given string input

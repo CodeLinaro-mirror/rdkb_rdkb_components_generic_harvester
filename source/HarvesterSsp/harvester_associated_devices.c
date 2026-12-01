@@ -48,6 +48,14 @@
 #define PUBLIC_WIFI_IDX_STARTS  4
 #define PUBLIC_WIFI_IDX_ENDS  5
 
+/* OneWiFi VAP indexes (0 based) of the private VAPs */
+#define PRIVATE_2G_VAP_IDX  0
+#define PRIVATE_5G_VAP_IDX  1
+#define PRIVATE_6G_VAP_IDX  16
+/* XfinityWiFi Secure 2.4GHz VAP, repurposed as private VAP when the OneWiFi RFC is enabled */
+#define REPURPOSED_2G_VAP_IDX  8
+#define MAX_PRIVATE_VAPS  4
+
 /* MAX SSID name buffer set as 512 bytes for qtn component*/
 #define STR_BUF_MAX 512
 
@@ -78,7 +86,7 @@ void* StartAssociatedDeviceHarvesting( void *arg );
 #if !defined(UTC_ENABLE_ATOM) && !defined(_HUB4_PRODUCT_REQ_)
 static void _syscmd(FILE *f, char *retBuf, int retBufSize);
 #endif
-void add_to_list(struct associateddevicedata **headnode, char* ssid, ULONG devices, wifi_associated_dev_t* devicedata, wifi_mlo_associated_dev_t* mlo_devicedata, char* freqband, ULONG channel, char* intfcmacid);
+void add_to_list(struct associateddevicedata **headnode, char* ssid, ULONG devices, wifi_associated_dev_t* devicedata, wifi_mlo_associated_dev_t* mlo_devicedata, char* freqband, ULONG channel, char* intfcmacid, const char* securityMode, const char* vapName, bool isRepurposed2GVap);
 void print_list( struct associateddevicedata *head );
 void delete_list( struct associateddevicedata *head );
 int GetWiFiApGetAssocDevicesData(int ServiceType, int wlanIndex, char* pSsid);
@@ -92,6 +100,39 @@ extern ANSC_STATUS SetIDWReportingPeriodInNVRAM(ULONG pReportingVal);
 extern void harvester_avro_cleanup();
 
 bool g_isMLORfcEnabled = false;
+// Snapshot of the OneWiFi repurposed 2.4GHz VAP RFC, refreshed once per polling interval.
+bool g_isRepurposed2GVapEnabled = false;
+
+const char* GetIDWSecurityMode(const char *modeEnabled)
+{
+    if (modeEnabled == NULL)
+        return NULL;
+
+    if (strcmp(modeEnabled, "None") == 0)
+        return "OPEN";
+    if (strcmp(modeEnabled, "WPA2-Personal") == 0)
+        return "WPA2";
+    if (strcmp(modeEnabled, "WPA3-Personal") == 0)
+        return "WPA3";
+    if (strcmp(modeEnabled, "WPA3-Personal-Transition") == 0)
+        return "WPA3_PT";
+    if (strcmp(modeEnabled, "WPA3-Personal-Compatibility") == 0)
+        return "WPA3_PCM";
+
+    return NULL;
+}
+
+const char* GetIDWVapName(int wlanIndex)
+{
+    switch (wlanIndex)
+    {
+        case PRIVATE_2G_VAP_IDX:     return "private_ssid_2g";
+        case PRIVATE_5G_VAP_IDX:     return "private_ssid_5g";
+        case PRIVATE_6G_VAP_IDX:     return "private_ssid_6g";
+        case REPURPOSED_2G_VAP_IDX:  return "private_ssid_2g_compat";
+        default:                     return NULL;
+    }
+}
 char* GetCurrentTimeString()
 {
     time_t current_time;
@@ -392,8 +433,7 @@ int getTimeOffsetFromUtc()
 #endif
 
 
-void add_to_list(struct associateddevicedata **headnode, char* ssid, ULONG devices, wifi_associated_dev_t* devicedata, wifi_mlo_associated_dev_t* mlo_devicedata, char* freqband, ULONG channel, char* intfcmacid)
-{
+void add_to_list(struct associateddevicedata **headnode, char* ssid, ULONG devices, wifi_associated_dev_t* devicedata, wifi_mlo_associated_dev_t* mlo_devicedata, char* freqband, ULONG channel, char* intfcmacid, const char* securityMode, const char* vapName, bool isRepurposed2GVap)
     errno_t rc = -1;
     CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, Harvester %s ENTER\n", __FUNCTION__ ));
 
@@ -414,6 +454,9 @@ void add_to_list(struct associateddevicedata **headnode, char* ssid, ULONG devic
         ptr->numAssocDevices = devices;
         ptr->devicedata = devicedata;
         ptr->mlodevicedata = mlo_devicedata;
+        ptr->securityMode = securityMode;
+        ptr->vapName = vapName;
+        ptr->isRepurposed2GVap = isRepurposed2GVap;
         ptr->radioOperatingFrequencyBand = strdup(freqband); //Possible value 2.4Ghz and 5.0 Ghz
         ptr->radioChannel = channel;
         ptr->next = NULL;
@@ -630,17 +673,46 @@ int GetWiFiApGetAssocDevicesData(int ServiceType, int wlanIndex, char* pSsid)
     CcspHarvesterTrace(("RDK_LOG_INFO, After rbus_getApAssociated call,ret = %d, Array Size is %d \n", ret, array_size));
     if (!ret && wifi_associated_dev_array && array_size > 0)
     {
+        const char *securityMode = NULL;
+        const char *vapName = NULL;
+        bool isRepurposed2GVap = false;
         struct associateddevicedata **headnode = NULL;
+
+        if ( ServiceType == PRIVATE )
+        {
+            vapName = GetIDWVapName(wlanIndex);
+            isRepurposed2GVap = (g_isRepurposed2GVapEnabled && wlanIndex == REPURPOSED_2G_VAP_IDX);
+        }
+#ifdef RDK_ONEWIFI
+        {
+            char securityPath[128] = {0};
+            char modeEnabled[128] = {0};
+
+            snprintf(securityPath, sizeof(securityPath), "Device.WiFi.AccessPoint.%d.Security.ModeEnabled", wlanIndex+1);
+            if (rbus_getStringValue(modeEnabled, securityPath) == 0)
+            {
+                securityMode = GetIDWSecurityMode(modeEnabled);
+                if (securityMode == NULL)
+                {
+                    CcspHarvesterTrace(("RDK_LOG_WARN, Harvester %s : unsupported security mode [%s] on wlanIndex[%d], reporting security_mode as null\n", __FUNCTION__, modeEnabled, wlanIndex));
+                }
+            }
+            else
+            {
+                CcspHarvesterTrace(("RDK_LOG_ERROR, Harvester %s : unable to read %s, reporting security_mode as null\n", __FUNCTION__, securityPath));
+            }
+        }
+#endif
         if ( ServiceType == PUBLIC )
         {
             headnode = (struct associateddevicedata **)headnodepublic;
-            add_to_list((struct associateddevicedata **)&headnode,  pSsid, array_size, wifi_associated_dev_array, wifi_mlo_associated_dev_array, (char*)&freqband, channel, (char*)&interfaceMAC);
+            add_to_list((struct associateddevicedata **)&headnode,  pSsid, array_size, wifi_associated_dev_array, wifi_mlo_associated_dev_array, (char*)&freqband, channel, (char*)&interfaceMAC, securityMode, vapName, isRepurposed2GVap);
             headnodepublic = (struct associateddevicedata *)headnode; //Important - headnode only change when it is a NEW list
         }
         else
         {
             headnode = (struct associateddevicedata **)headnodeprivate;
-            add_to_list((struct associateddevicedata **)&headnode, pSsid, array_size, wifi_associated_dev_array, wifi_mlo_associated_dev_array, (char*)&freqband, channel, (char*)&interfaceMAC);
+            add_to_list((struct associateddevicedata **)&headnode, pSsid, array_size, wifi_associated_dev_array, wifi_mlo_associated_dev_array, (char*)&freqband, channel, (char*)&interfaceMAC, securityMode, vapName, isRepurposed2GVap);
             headnodeprivate = (struct associateddevicedata *)headnode; //Important - headnode only change when it is a NEW list
         }
 
@@ -750,6 +822,7 @@ void* StartAssociatedDeviceHarvesting( void *arg )
 // The snapshot is updated at the beginning of each interval and remains
 // unchanged for the entire iteration, even if the RFC state is updated during the iteration.
         g_isMLORfcEnabled = get_HarvesterMLORfcEnable();
+        g_isRepurposed2GVapEnabled = get_Repurposed2GVapRfcEnable();
         snprintf(bufferIDR, sizeof(bufferIDR), "Device.WiFi.SSIDNumberOfEntries");
         ret = rbus_getUInt32Value(&output, bufferIDR);
 #else
@@ -759,22 +832,34 @@ void* StartAssociatedDeviceHarvesting( void *arg )
 
         if (!ret && output > 0)
         {
-            // scan PRIVATE WiFi
+            // Private VAPs for this interval; the repurposed 2.4GHz VAP is added only while its RFC is enabled
+            int privateVapIdx[MAX_PRIVATE_VAPS] = {0};
+            int numPrivateVaps = 0;
             for (k = 0; k < ulNumOfRadios; k++)
             {
-                CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, PRIVATE WiFi, Idx = %d\n", k ));
+                privateVapIdx[numPrivateVaps++] = idx_array[k];
+            }
+            if (g_isRepurposed2GVapEnabled)
+            {
+                privateVapIdx[numPrivateVaps++] = REPURPOSED_2G_VAP_IDX;
+            }
+
+            // scan PRIVATE WiFi
+            for (k = 0; k < numPrivateVaps; k++)
+            {
+                CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, PRIVATE WiFi, Idx = %d\n", privateVapIdx[k] ));
             #ifdef RDK_ONEWIFI
-                snprintf(bufferIDR, sizeof(bufferIDR), "Device.WiFi.SSID.%d.SSID", (idx_array[k])+1);
+                snprintf(bufferIDR, sizeof(bufferIDR), "Device.WiFi.SSID.%d.SSID", (privateVapIdx[k])+1);
                 ret = rbus_getStringValue((char*)&ssid, bufferIDR);
             #else
-                ret = wifi_getSSIDName(idx_array[k], ssid);
+                ret = wifi_getSSIDName(privateVapIdx[k], ssid);
             #endif
                 if (ret)
                 {
                     CcspHarvesterTrace(("RDK_LOG_ERROR, Harvester %s : wifi_getSSIDName returned error [%d] \n",__FUNCTION__,  ret));
                 }
 
-                ret = GetWiFiApGetAssocDevicesData(PRIVATE, idx_array[k], ssid);
+                ret = GetWiFiApGetAssocDevicesData(PRIVATE, privateVapIdx[k], ssid);
                 if (ret)
                 {
                     CcspHarvesterTrace(("RDK_LOG_ERROR, Harvester %s : GetWiFiApGetAssocDevicesData returned error [%d] for SSID[%s] \n",__FUNCTION__, ret, ssid));

@@ -190,6 +190,36 @@ TEST_F(HarvesterTestFixture, TestRbusGetBoolValue_Success) {
     EXPECT_TRUE(value);   
 }
 
+//Test cases for get_Repurposed2GVapRfcEnable
+TEST_F(HarvesterTestFixture, Repurposed2GVapRfc_Enabled) {
+
+    rbus_handle = reinterpret_cast<rbusHandle_t>(0x1234);
+
+    rbusValue_t boolVal = reinterpret_cast<rbusValue_t>(0x5678);
+    EXPECT_CALL(*g_rbusMock, rbus_get(rbus_handle, StrEq(REPURPOSED_2G_VAP_RFC_PARAM), _))
+        .WillOnce(DoAll(SetArgPointee<2>(boolVal), Return(RBUS_ERROR_SUCCESS)));
+    EXPECT_CALL(*g_rbusMock, rbusValue_GetBoolean(boolVal))
+        .WillOnce(Return(true));
+    EXPECT_CALL(*g_rbusMock, rbusValue_Release(boolVal))
+        .Times(1);
+    EXPECT_CALL(*g_anscDebugMock, Ccsplog3(_, _))
+    .Times(AnyNumber());
+
+    EXPECT_TRUE(get_Repurposed2GVapRfcEnable());
+}
+
+TEST_F(HarvesterTestFixture, Repurposed2GVapRfc_ReadFailureIsDisabled) {
+
+    rbus_handle = reinterpret_cast<rbusHandle_t>(0x1234);
+
+    EXPECT_CALL(*g_rbusMock, rbus_get(rbus_handle, StrEq(REPURPOSED_2G_VAP_RFC_PARAM), _))
+        .WillOnce(Return(RBUS_ERROR_ELEMENT_DOES_NOT_EXIST));
+    EXPECT_CALL(*g_anscDebugMock, Ccsplog3(_, _))
+    .Times(AnyNumber());
+
+    EXPECT_FALSE(get_Repurposed2GVapRfcEnable());
+}
+
 //Test cases for rbus_getStringValue
 TEST_F(HarvesterTestFixture, RbusGetStringValue_NotInitialized) {
     

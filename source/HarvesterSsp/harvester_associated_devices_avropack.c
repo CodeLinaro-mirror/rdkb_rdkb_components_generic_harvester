@@ -38,17 +38,14 @@
 #define SCHEMA_ID_LENGTH  32
 #define WRITER_BUF_SIZE   1024 * 30 // 30K
 
-// MLO_HASH - 9cfd8cf627d17236db769dc87aa0b08c
-// HASH - a0fe2a90307541ad0b03411f52ccfd07
+// MLO_HASH - fda824aa1206f87f7d2f1d1a56c31edd
 // UUID - ec57a5b6-b167-4623-baff-399f063bd56a
 
-uint8_t MLO_HASH[16] = {0x9c, 0xfd, 0x8c, 0xf6, 0x27, 0xd1, 0x72, 0x36,
-                        0xdb, 0x76, 0x9d, 0xc8, 0x7a, 0xa0, 0xb0, 0x8c
+/* Registered schema carrying mld_enable, association_link, security_mode and vap_name.
+ * All builds report with this layout; fields that do not apply are written as null. */
+uint8_t MLO_HASH[16] = {0xfd, 0xa8, 0x24, 0xaa, 0x12, 0x06, 0xf8, 0x7f,
+                        0x7d, 0x2f, 0x1d, 0x1a, 0x56, 0xc3, 0x1e, 0xdd
                        };
-
-uint8_t HASH[16] = {0xa0, 0xfe, 0x2a, 0x90, 0x30, 0x75, 0x41, 0xad,
-                    0x0b, 0x03, 0x41, 0x1f, 0x52, 0xcc, 0xfd, 0x07
-                   };
 
 uint8_t UUID[16] = {0xec, 0x57, 0xa5, 0xb6, 0xb1, 0x67, 0x46, 0x23,
                     0xba, 0xff, 0x39, 0x9f, 0x06, 0x3b, 0xd5, 0x6a
@@ -73,8 +70,7 @@ extern int getTimeOffsetFromUtc();
 static char *macStr = NULL;
 static char CpemacStr[ 32 ];
 char *buffer = NULL;
-char *idw_schemaidbuffer = "ec57a5b6-b167-4623-baff-399f063bd56a/a0fe2a90307541ad0b03411f52ccfd07";
-char *idw_MLOschemaidbuffer = "ec57a5b6-b167-4623-baff-399f063bd56a/9cfd8cf627d17236db769dc87aa0b08c";
+char *idw_MLOschemaidbuffer = "ec57a5b6-b167-4623-baff-399f063bd56a/fda824aa1206f87f7d2f1d1a56c31edd";
 STATIC avro_value_iface_t  *iface = NULL;
 BOOL schema_file_parsed = FALSE;
 size_t AvroSerializedSize;
@@ -82,6 +78,67 @@ size_t OneAvroSerializedSize;
 char AvroSerializedBuf[ WRITER_BUF_SIZE ];
 extern bool g_isMLORfcEnabled;
 void harvester_avro_cleanup();
+
+/* Helpers to write optional (null/value union) fields of interface_parameters */
+static bool IdwGetInterfaceParam(avro_value_t *dr, const char *field, avro_value_t *fld)
+{
+  avro_value_t param = {0};
+  avro_value_t record = {0};
+
+  if (avro_value_get_by_name(dr, "interface_parameters", &param, NULL) != 0)
+    return false;
+  if (avro_value_set_branch(&param, 1, &record) != 0)
+    return false;
+  return (avro_value_get_by_name(&record, field, fld, NULL) == 0);
+}
+
+static void IdwSetInterfaceParamNull(avro_value_t *dr, const char *field)
+{
+  avro_value_t fld = {0};
+  avro_value_t branch = {0};
+
+  if (IdwGetInterfaceParam(dr, field, &fld))
+    avro_value_set_branch(&fld, 0, &branch);
+}
+
+static void IdwSetInterfaceParamString(avro_value_t *dr, const char *field, const char *value)
+{
+  avro_value_t fld = {0};
+  avro_value_t branch = {0};
+
+  if (value == NULL)
+  {
+    IdwSetInterfaceParamNull(dr, field);
+    return;
+  }
+  if (IdwGetInterfaceParam(dr, field, &fld))
+  {
+    avro_value_set_branch(&fld, 1, &branch);
+    avro_value_set_string(&branch, value);
+  }
+}
+
+static void IdwSetInterfaceParamEnum(avro_value_t *dr, const char *field, const char *symbol)
+{
+  avro_value_t fld = {0};
+  avro_value_t branch = {0};
+  int symbolIndex = -1;
+
+  if (symbol == NULL || !IdwGetInterfaceParam(dr, field, &fld))
+  {
+    IdwSetInterfaceParamNull(dr, field);
+    return;
+  }
+  avro_value_set_branch(&fld, 1, &branch);
+  symbolIndex = avro_schema_enum_get_by_name(avro_value_get_schema(&branch), symbol);
+  if (symbolIndex < 0)
+  {
+    CcspHarvesterTrace(("RDK_LOG_ERROR, Harvester %s: %s is not a valid %s symbol, reporting null\n", __FUNCTION__, symbol, field));
+    avro_value_set_branch(&fld, 0, &branch);
+    return;
+  }
+  avro_value_set_enum(&branch, symbolIndex);
+}
 
 char* GetIDWSchemaBuffer()
 {
@@ -99,25 +156,14 @@ return len;
 
 char* GetIDWSchemaIDBuffer()
 {
-  if(g_isMLORfcEnabled == true)
-    return idw_MLOschemaidbuffer;
-  else
-    return idw_schemaidbuffer;
+  return idw_MLOschemaidbuffer;
 }
 
 int GetIDWSchemaIDBufferSize()
 {
 int len = 0;
-if(g_isMLORfcEnabled == true)
-{
-  if(idw_MLOschemaidbuffer)
-    len = strlen(idw_MLOschemaidbuffer);
-}
-else
-{
-if(idw_schemaidbuffer)
-        len = strlen(idw_schemaidbuffer);
-}
+if(idw_MLOschemaidbuffer)
+  len = strlen(idw_MLOschemaidbuffer);
 return len;
 }
 
@@ -152,18 +198,6 @@ avro_writer_t prepare_writer()
   long lSize = 0;
   errno_t rc = -1;
 
-#ifdef RDK_ONEWIFI  
-  static bool previous_g_isMLORfcEnabled = false;
-  if(g_isMLORfcEnabled != previous_g_isMLORfcEnabled)
-  {
-    CcspHarvesterTrace(("RDK_LOG_DEBUG, Harvester %s: g_isMLORfcEnabled changed from %s to %s, resetting schema_file_parsed to FALSE\n",
-                           __FUNCTION__,
-                           previous_g_isMLORfcEnabled ? "true" : "false",
-                           g_isMLORfcEnabled ? "true" : "false"));
-    previous_g_isMLORfcEnabled = g_isMLORfcEnabled;
-    harvester_avro_cleanup(); // reset to re-parse correct schema file based on MLO RFC feature state                          
-  }
-#endif
   CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, Harvester %s : ENTER \n", __FUNCTION__ ));
   CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, Avro prepares to serialize data\n"));
 
@@ -172,25 +206,12 @@ avro_writer_t prepare_writer()
     FILE *fp;
 
     /* open schema file */
-    if(g_isMLORfcEnabled == false)
+    CcspHarvesterTrace(("RDK_LOG_INFO, opening avro file: %s\n",INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME));
+    fp = fopen ( INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME , "rb" );
+    if ( !fp )
     {
-      CcspHarvesterTrace(("RDK_LOG_INFO, opening avro file: %s\n",INTERFACE_DEVICES_WIFI_AVRO_FILENAME));
-      fp = fopen ( INTERFACE_DEVICES_WIFI_AVRO_FILENAME , "rb" );
-      if ( !fp )
-      {
-        CcspHarvesterTrace(("RDK_LOG_ERROR, Failed to open avro file : %s\n",INTERFACE_DEVICES_WIFI_AVRO_FILENAME));
-        perror( INTERFACE_DEVICES_WIFI_AVRO_FILENAME " doesn't exist."), exit(1);
-      }
-    }
-    else
-    {
-      CcspHarvesterTrace(("RDK_LOG_INFO, MLO RFC enabled, opening MLO avro file: %s\n",INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME));
-      fp = fopen ( INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME , "rb" );
-      if ( !fp )
-      {
-        CcspHarvesterTrace(("RDK_LOG_ERROR, MLO RFC enabled, Failed to open MLO avro file : %s\n",INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME));
-        perror( INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME " doesn't exist."), exit(1);
-      }
+      CcspHarvesterTrace(("RDK_LOG_ERROR, Failed to open avro file : %s\n",INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME));
+      perror( INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME " doesn't exist."), exit(1);
     }
 
     /* seek through file and get file size*/
@@ -248,14 +269,7 @@ avro_writer_t prepare_writer()
     ERR_CHK(rc);
     return writer;
   }
-  if(g_isMLORfcEnabled == false)
-  {
-    rc = memcpy_s(&AvroSerializedBuf[ MAGIC_NUMBER_SIZE + sizeof(UUID) ], sizeof(AvroSerializedBuf)-MAGIC_NUMBER_SIZE-sizeof(UUID), HASH, sizeof(HASH));
-  }
-  else
-  {
-    rc = memcpy_s(&AvroSerializedBuf[ MAGIC_NUMBER_SIZE + sizeof(UUID) ], sizeof(AvroSerializedBuf)-MAGIC_NUMBER_SIZE-sizeof(UUID), MLO_HASH, sizeof(MLO_HASH));
-  }
+  rc = memcpy_s(&AvroSerializedBuf[ MAGIC_NUMBER_SIZE + sizeof(UUID) ], sizeof(AvroSerializedBuf)-MAGIC_NUMBER_SIZE-sizeof(UUID), MLO_HASH, sizeof(MLO_HASH));
   if(rc != EOK)
   {
     ERR_CHK(rc);
@@ -741,8 +755,13 @@ void harvester_report_associateddevices(struct associateddevicedata *head, char*
       avro_value_set_string(&optional, ptr->sSidName);
       if ( CHK_AVRO_ERR ) CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, %s\n", avro_strerror()));
 
+      IdwSetInterfaceParamEnum(&dr, "security_mode", ptr->securityMode);
+      IdwSetInterfaceParamString(&dr, "vap_name", ptr->vapName);
+      CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, security_mode = \"%s\" vap_name = \"%s\"\n", ptr->securityMode ? ptr->securityMode : "null", ptr->vapName ? ptr->vapName : "null"));
+
 #ifdef RDK_ONEWIFI
-      if(g_isMLORfcEnabled == true)
+      /* The repurposed 2.4GHz VAP never carries MLO details, even when the MLO RFC is enabled */
+      if((g_isMLORfcEnabled == true) && (ptr->isRepurposed2GVap == false))
       {
         pMac = (unsigned char*)ps->cli_MACAddress;
         CcspHarvesterTrace(("RDK_LOG_INFO, frequency_band:%s mld_enable=%d association_link=%d mac_address=0x%02X 0x%02X 0x%02X 0x%02X 0x%02X 0x%02X\n",ptr->radioOperatingFrequencyBand, mlo_ps->isMLDEnabled, mlo_ps->isAssociationLink, pMac[0], pMac[1], pMac[2], pMac[3], pMac[4], pMac[5]));
@@ -766,6 +785,16 @@ void harvester_report_associateddevices(struct associateddevicedata *head, char*
         avro_value_set_boolean(&optional, mlo_ps->isAssociationLink);
         CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, association_link serialized: %d\n", mlo_ps->isAssociationLink));
       }
+      else
+      {
+        /* MLO RFC disabled, or client of the repurposed 2.4GHz VAP: MLO fields are reported as null */
+        IdwSetInterfaceParamNull(&dr, "mld_enable");
+        IdwSetInterfaceParamNull(&dr, "association_link");
+      }
+#else
+      /* No MLO data on this platform */
+      IdwSetInterfaceParamNull(&dr, "mld_enable");
+      IdwSetInterfaceParamNull(&dr, "association_link");
 #endif
       //interface metrics block
 

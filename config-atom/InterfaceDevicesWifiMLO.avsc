@@ -257,6 +257,36 @@
                       "default": null
                     },
                     {
+                      "name": "security_mode",
+                      "type": [
+                        "null",
+                        {
+                          "doc": "WiFi security mode configured on the VAP [TR-181: Device.WiFi.AccessPoint.{i}.Security.ModeEnabled]",
+                          "name": "WifiSecurityMode",
+                          "namespace": "com.comcast.kestrel.odp.datatype",
+                          "symbols": [
+                            "OPEN",
+                            "WPA2",
+                            "WPA3",
+                            "WPA3_PT",
+                            "WPA3_PCM"
+                          ],
+                          "type": "enum"
+                        }
+                      ],
+                      "doc": "WiFi security mode configured on the VAP [TR-181: Device.WiFi.AccessPoint.{i}.Security.ModeEnabled]",
+                      "default": null
+                    },
+                    {
+                      "name": "vap_name",
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "doc": "OneWiFi VAP role identifier (e.g. private_ssid_2g, private_ssid_2g_aux, private_ssid_5g, private_ssid_6g)",
+                      "default": null
+                    },
+                    {
                       "name": "mld_enable",
                       "type": [
                         "null",

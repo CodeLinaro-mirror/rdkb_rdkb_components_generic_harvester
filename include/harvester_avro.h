@@ -47,6 +47,9 @@ ULONG radioChannel;  // Possible Value between 1-11
 ULONG numAssocDevices;
 wifi_associated_dev_t* devicedata;
 wifi_mlo_associated_dev_t *mlodevicedata;
+const char *securityMode; // WifiSecurityMode enum symbol (static string), NULL is reported as null
+const char *vapName;      // VAP role identifier (static string), NULL is reported as null
+bool isRepurposed2GVap;   // true for clients of the repurposed 2.4GHz private VAP
 
 struct associateddevicedata *next;
 };

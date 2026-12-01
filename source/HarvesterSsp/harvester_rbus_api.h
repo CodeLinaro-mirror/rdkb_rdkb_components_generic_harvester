@@ -26,6 +26,15 @@
 
 #define HARVESTER_MLO_RFC_PARAM "Device.DeviceInfo.X_RDKCENTRAL-COM_Report.InterfaceDevicesWifi.MloRfcEnable"
 
+/* OneWiFi owned RFC; Harvester only reads it. */
+#define REPURPOSED_2G_VAP_RFC_PARAM "Device.WiFi.Repurposed2GVap.Status"
+
+/**
+ * @brief Get the state of the OneWiFi repurposed 2.4GHz private VAP RFC
+ * @return true if the RFC is enabled, false if disabled or if it cannot be read
+ */
+bool get_Repurposed2GVapRfcEnable(void);
+
 /**
  * @brief Get MLO RFC enable status
  * @return true if MLO harvesting is enabled, false otherwise

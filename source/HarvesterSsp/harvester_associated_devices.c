@@ -434,6 +434,7 @@ int getTimeOffsetFromUtc()
 
 
 void add_to_list(struct associateddevicedata **headnode, char* ssid, ULONG devices, wifi_associated_dev_t* devicedata, wifi_mlo_associated_dev_t* mlo_devicedata, char* freqband, ULONG channel, char* intfcmacid, const char* securityMode, const char* vapName, bool isRepurposed2GVap)
+{
     errno_t rc = -1;
     CcspHarvesterConsoleTrace(("RDK_LOG_DEBUG, Harvester %s ENTER\n", __FUNCTION__ ));
 

@@ -27,7 +27,7 @@
 #include "harvester_mock.h"
 
 extern char *buffer;
-extern char *idw_MLOschemaidbuffer;
+extern char *idw_schemaidbuffer;
 extern void* iface;
 extern bool schema_file_parsed;
 extern bool g_isMLORfcEnabled;
@@ -77,8 +77,8 @@ TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer_DefaultsToRegisteredSchema) {
 }
 
 TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer_IndependentOfMLORfc) {
-    char* original = idw_MLOschemaidbuffer;
-    idw_MLOschemaidbuffer = (char*)"Test Buffer Content";
+    char* original = idw_schemaidbuffer;
+    idw_schemaidbuffer = (char*)"Test Buffer Content";
 
     g_isMLORfcEnabled = false;
     EXPECT_STREQ(GetIDWSchemaIDBuffer(), "Test Buffer Content");
@@ -89,7 +89,7 @@ TEST_F(HarvesterTestFixture, GetIDWSchemaIDBuffer_IndependentOfMLORfc) {
     EXPECT_EQ(GetIDWSchemaIDBufferSize(), 19);
 
     g_isMLORfcEnabled = false;
-    idw_MLOschemaidbuffer = original;
+    idw_schemaidbuffer = original;
 }
 
 TEST_F(HarvesterTestFixture, NumberofElementsinLinkedList) {

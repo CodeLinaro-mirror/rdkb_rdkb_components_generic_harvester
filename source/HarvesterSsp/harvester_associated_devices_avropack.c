@@ -38,14 +38,14 @@
 #define SCHEMA_ID_LENGTH  32
 #define WRITER_BUF_SIZE   1024 * 30 // 30K
 
-// MLO_HASH - fda824aa1206f87f7d2f1d1a56c31edd
+// HASH - fda824aa1206f87f7d2f1d1a56c31edd
 // UUID - ec57a5b6-b167-4623-baff-399f063bd56a
 
 /* Registered schema carrying mld_enable, association_link, security_mode and vap_name.
  * All builds report with this layout; fields that do not apply are written as null. */
-uint8_t MLO_HASH[16] = {0xfd, 0xa8, 0x24, 0xaa, 0x12, 0x06, 0xf8, 0x7f,
-                        0x7d, 0x2f, 0x1d, 0x1a, 0x56, 0xc3, 0x1e, 0xdd
-                       };
+uint8_t HASH[16] = {0xfd, 0xa8, 0x24, 0xaa, 0x12, 0x06, 0xf8, 0x7f,
+                    0x7d, 0x2f, 0x1d, 0x1a, 0x56, 0xc3, 0x1e, 0xdd
+                   };
 
 uint8_t UUID[16] = {0xec, 0x57, 0xa5, 0xb6, 0xb1, 0x67, 0x46, 0x23,
                     0xba, 0xff, 0x39, 0x9f, 0x06, 0x3b, 0xd5, 0x6a
@@ -70,7 +70,7 @@ extern int getTimeOffsetFromUtc();
 static char *macStr = NULL;
 static char CpemacStr[ 32 ];
 char *buffer = NULL;
-char *idw_MLOschemaidbuffer = "ec57a5b6-b167-4623-baff-399f063bd56a/fda824aa1206f87f7d2f1d1a56c31edd";
+char *idw_schemaidbuffer = "ec57a5b6-b167-4623-baff-399f063bd56a/fda824aa1206f87f7d2f1d1a56c31edd";
 STATIC avro_value_iface_t  *iface = NULL;
 BOOL schema_file_parsed = FALSE;
 size_t AvroSerializedSize;
@@ -156,14 +156,14 @@ return len;
 
 char* GetIDWSchemaIDBuffer()
 {
-  return idw_MLOschemaidbuffer;
+  return idw_schemaidbuffer;
 }
 
 int GetIDWSchemaIDBufferSize()
 {
 int len = 0;
-if(idw_MLOschemaidbuffer)
-  len = strlen(idw_MLOschemaidbuffer);
+if(idw_schemaidbuffer)
+  len = strlen(idw_schemaidbuffer);
 return len;
 }
 
@@ -206,12 +206,12 @@ avro_writer_t prepare_writer()
     FILE *fp;
 
     /* open schema file */
-    CcspHarvesterTrace(("RDK_LOG_INFO, opening avro file: %s\n",INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME));
-    fp = fopen ( INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME , "rb" );
+    CcspHarvesterTrace(("RDK_LOG_INFO, opening avro file: %s\n",INTERFACE_DEVICES_WIFI_AVRO_FILENAME));
+    fp = fopen ( INTERFACE_DEVICES_WIFI_AVRO_FILENAME , "rb" );
     if ( !fp )
     {
-      CcspHarvesterTrace(("RDK_LOG_ERROR, Failed to open avro file : %s\n",INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME));
-      perror( INTERFACE_DEVICES_WIFI_MLO_AVRO_FILENAME " doesn't exist."), exit(1);
+      CcspHarvesterTrace(("RDK_LOG_ERROR, Failed to open avro file : %s\n",INTERFACE_DEVICES_WIFI_AVRO_FILENAME));
+      perror( INTERFACE_DEVICES_WIFI_AVRO_FILENAME " doesn't exist."), exit(1);
     }
 
     /* seek through file and get file size*/
@@ -269,7 +269,7 @@ avro_writer_t prepare_writer()
     ERR_CHK(rc);
     return writer;
   }
-  rc = memcpy_s(&AvroSerializedBuf[ MAGIC_NUMBER_SIZE + sizeof(UUID) ], sizeof(AvroSerializedBuf)-MAGIC_NUMBER_SIZE-sizeof(UUID), MLO_HASH, sizeof(MLO_HASH));
+  rc = memcpy_s(&AvroSerializedBuf[ MAGIC_NUMBER_SIZE + sizeof(UUID) ], sizeof(AvroSerializedBuf)-MAGIC_NUMBER_SIZE-sizeof(UUID), HASH, sizeof(HASH));
   if(rc != EOK)
   {
     ERR_CHK(rc);
